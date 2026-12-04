@@ -1,6 +1,10 @@
 package main
 
-import "testing"
+import (
+	"fmt"
+	"sync"
+	"testing"
+)
 
 func TestPutAndGet(t *testing.T) {
 	store := NewStore()
@@ -74,5 +78,33 @@ func TestCountKeysifMapisnotEmpty(t *testing.T) {
 	if cnt := store.Count(); cnt != 2 {
 		t.Fatalf("Did not count correctly presence of unkown key, instead it should be 2 but showed %d", cnt)
 
+	}
+}
+
+func TestConcurrentPutsAndGets(t *testing.T) {
+	store := NewStore()
+	const workers = 50
+
+	var waitGroup sync.WaitGroup
+	waitGroup.Add(workers)
+
+	for i := 0; i < workers; i++ {
+		go func(workerID int) {
+			defer waitGroup.Done()
+
+			key := fmt.Sprintf("key-%d", workerID)
+			store.Put(key, key)
+
+			value, found := store.Get(key)
+			if !found || value != key {
+				t.Errorf("Get(%q) = (%q, %t), want (%q, true)", key, value, found, key)
+			}
+		}(i)
+	}
+
+	waitGroup.Wait()
+
+	if got := store.Count(); got != workers {
+		t.Errorf("Count() = %d, want %d", got, workers)
 	}
 }
